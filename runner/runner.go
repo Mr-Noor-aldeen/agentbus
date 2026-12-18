@@ -2743,7 +2743,7 @@ func (r *Runner) waitDown(ctx context.Context, status int) bool {
 	}
 	wait, grew := r.down.failed(clock.Now())
 	if grew {
-		r.cfg.Logf("%s", retryLine(r.cfg.Queue, "a heartbeat", status, wait))
+		r.cfg.Logf("%s", retryLine(r.cfg.Queue, "a heartbeat", status, wait, ""))
 	}
 	return sleep(ctx, wait)
 }

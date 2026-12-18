@@ -43,7 +43,7 @@ func TestRetry(t *testing.T) {
 		t.Fatal(got)
 	}
 	const why = "this runner speaks another runner protocol than control (7): run the same agentbus release on both"
-	if got, want := retryLine("http://x", 400, 30*time.Second, why), "control at http://x answered 400 to a take: "+why+"; retrying in 30s"; got != want {
+	if got, want := retryLine("http://x", "a take", 400, 30*time.Second, why), "control at http://x answered 400 to a take: "+why+"; retrying in 30s"; got != want {
 		t.Fatalf("%q, want %q", got, want)
 	}
 }
