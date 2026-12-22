@@ -57,6 +57,14 @@ func TestRefusalLine(t *testing.T) {
 	if got := refusalLine(""); got != "" {
 		t.Fatalf("%q", got)
 	}
+	// A line break in the reason is a space: one reason, one log line, for
+	// every Logf, not only the service log that masks line breaks itself.
+	if got := refusalLine("first\nsecond"); got != "first second" {
+		t.Fatalf("%q", got)
+	}
+	if got := refusalLine("first\r\nsecond"); strings.ContainsAny(got, "\r\n") {
+		t.Fatalf("%q holds a line break", got)
+	}
 	// A reason of exactly refusalMax bytes is kept whole.
 	if long := strings.Repeat("a", refusalMax); refusalLine(long) != long {
 		t.Fatalf("a reason of %d bytes was cut", refusalMax)

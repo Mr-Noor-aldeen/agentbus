@@ -87,9 +87,11 @@ func retryLine(queue, what string, status int, wait time.Duration, why string) s
 const refusalMax = 200
 
 // refusalLine is control's reason for a refused call as a log line holds it:
-// one line, trimmed, and cut at a character's own edge when it is long.
+// one line, trimmed, and cut at a character's own edge when it is long. A
+// line break in the reason becomes a space here, since a Logf of another
+// integration writes what it is handed, not as the service log does.
 func refusalLine(why string) string {
-	why = strings.TrimSpace(why)
+	why = strings.NewReplacer("\r", " ", "\n", " ").Replace(strings.TrimSpace(why))
 	if len(why) > refusalMax {
 		cut := refusalMax
 		for cut > 0 && !utf8.RuneStart(why[cut]) {
