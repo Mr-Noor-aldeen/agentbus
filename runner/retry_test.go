@@ -69,14 +69,23 @@ func TestRefusalLine(t *testing.T) {
 	if long := strings.Repeat("a", refusalMax); refusalLine(long) != long {
 		t.Fatalf("a reason of %d bytes was cut", refusalMax)
 	}
-	// A longer one is cut to refusalMax and one ellipsis, and no character
-	// is left half written: this one's last whole character would end two
-	// bytes past the bound.
+	// A longer one is cut to refusalMax with its ellipsis inside that bound,
+	// and no character is left half written.
 	got := refusalLine(strings.Repeat("a", refusalMax-1) + "\u00e9" + strings.Repeat("b", 50))
-	if want := strings.Repeat("a", refusalMax-1) + "\u2026"; got != want {
+	if want := strings.Repeat("a", refusalMax-len(refusalCut)) + refusalCut; got != want {
 		t.Fatalf("cut reason %q, want %q", got, want)
 	}
-	if !utf8.ValidString(got) {
-		t.Fatalf("cut reason is not valid UTF-8: %q", got)
+	if !utf8.ValidString(got) || len(got) > refusalMax {
+		t.Fatalf("cut reason %q is not valid UTF-8 within %d bytes", got, refusalMax)
+	}
+	// A cut that lands inside a character steps back to that character's
+	// own edge, and the ellipsis still fits: this one would have made the
+	// line %d bytes before the ellipsis was counted.
+	got = refusalLine(strings.Repeat("a", refusalMax-4) + "\u00e9" + strings.Repeat("b", 50))
+	if want := strings.Repeat("a", refusalMax-4) + refusalCut; got != want {
+		t.Fatalf("cut reason %q, want %q", got, want)
+	}
+	if !utf8.ValidString(got) || len(got) > refusalMax {
+		t.Fatalf("cut reason %q is not valid UTF-8 within %d bytes", got, refusalMax)
 	}
 }

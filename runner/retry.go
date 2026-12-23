@@ -81,23 +81,28 @@ func retryLine(queue, what string, status int, wait time.Duration, why string) s
 	return line + "; retrying in " + in
 }
 
-// refusalMax bounds control's reason in a log line. Control's refusals are
-// fixed wording, but a reply body is control's to choose, and one log line
-// stays one line.
+// refusalMax bounds control's reason in a log line, the ellipsis a cut reason
+// ends with included. Control's refusals are fixed wording, but a reply body
+// is control's to choose, and one log line stays one line.
 const refusalMax = 200
 
+// refusalCut is what a reason too long for refusalMax ends with.
+const refusalCut = "\u2026"
+
 // refusalLine is control's reason for a refused call as a log line holds it:
-// one line, trimmed, and cut at a character's own edge when it is long. A
-// line break in the reason becomes a space here, since a Logf of another
-// integration writes what it is handed, not as the service log does.
+// one line, trimmed, at most refusalMax bytes, and cut at a character's own
+// edge when it is long. A line break in the reason becomes a space here, since
+// a Logf of another integration writes what it is handed, not as the service
+// log does.
 func refusalLine(why string) string {
 	why = strings.NewReplacer("\r", " ", "\n", " ").Replace(strings.TrimSpace(why))
 	if len(why) > refusalMax {
-		cut := refusalMax
+		// The cut's own bytes are part of the bound.
+		cut := refusalMax - len(refusalCut)
 		for cut > 0 && !utf8.RuneStart(why[cut]) {
 			cut--
 		}
-		why = why[:cut] + "\u2026"
+		why = why[:cut] + refusalCut
 	}
 	return why
 }
