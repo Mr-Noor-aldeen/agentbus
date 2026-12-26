@@ -63,7 +63,7 @@ func TestPackagesListAndRead(t *testing.T) {
 	e := newJobsEnv(t)
 	withPackages(t, e)
 	var list PackageList
-	if code := readJSON(t, e, "/api/v0/packages", &list); code != 200 || len(list.Packages) != 7 || list.Packages[2].Kind != "integration" || list.Packages[3].Kind != "policy" {
+	if code := readJSON(t, e, "/api/v0/packages", &list); code != 200 || len(list.Packages) != 8 || list.Packages[2].Kind != "integration" || list.Packages[4].Kind != "policy" {
 		t.Fatalf("list: %d %+v", code, list)
 	}
 	lead := list.Packages[0]
@@ -156,7 +156,7 @@ func TestPackagesCheck(t *testing.T) {
 	}
 	// Nothing was stored: the list is as it was.
 	var list PackageList
-	if readJSON(t, e, "/api/v0/packages", &list); len(list.Packages) != 7 {
+	if readJSON(t, e, "/api/v0/packages", &list); len(list.Packages) != 8 {
 		t.Fatalf("the check stored something: %+v", list)
 	}
 }
@@ -238,8 +238,8 @@ func TestAgentFromPackage(t *testing.T) {
 		}
 	}
 	// A package without mode: the body must give one.
-	plain := saveAgent(t, e, "POST", "/api/v0/agents", `{"from":{"package":"test_plain"},"mode":"sandbox"}`)
-	if plain.Mode != "sandbox" || plain.Harness != "codex" {
+	plain := saveAgent(t, e, "POST", "/api/v0/agents", `{"from":{"package":"test_plain"},"mode":"direct"}`)
+	if plain.Mode != "direct" || plain.Harness != "codex" {
 		t.Fatalf("plain %+v", plain)
 	}
 }
@@ -303,7 +303,7 @@ func TestAgentDescriptionLimit(t *testing.T) {
 		t.Fatalf("role is %d bytes", len(role))
 	}
 	body := func(name, d string) string {
-		return fmt.Sprintf(`{"name":%q,"harness":"claude","access":"subscription","mode":"sandbox","description":%q}`, name, d)
+		return fmt.Sprintf(`{"name":%q,"harness":"claude","access":"subscription","mode":"copy","description":%q}`, name, d)
 	}
 	a := saveAgent(t, e, "POST", "/api/v0/agents", body("Role", role))
 	if a.Description != role {

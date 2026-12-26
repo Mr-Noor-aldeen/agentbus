@@ -224,8 +224,8 @@ func TestCostsAreOfWhatTheCallerMayRead(t *testing.T) {
 	t.Parallel()
 	e := newJobsEnv(t)
 	withAgents(t, e)
-	writer := saveAgentBody(t, e, `{"name":"Writer","harness":"claude","access":"subscription","mode":"direct"}`)
-	poster := saveAgentBody(t, e, `{"name":"Poster","harness":"claude","access":"subscription","mode":"direct"}`)
+	writer := saveAgentBody(t, e, `{"name":"Writer","harness":"claude","access":"subscription","mode":"direct","box":"none"}`)
+	poster := saveAgentBody(t, e, `{"name":"Poster","harness":"claude","access":"subscription","mode":"direct","box":"none"}`)
 	wk, pk := agentKeyID(t, e, writer), agentKeyID(t, e, poster)
 	reader := keyWith(t, e, token, "reader", `"policy":{"allow":[{"action":"read"}]}`)
 	noS1 := keyWith(t, e, token, "no s1", `"policy":{"forbid":[{"action":"read","on":"Session::s1"}]}`)
@@ -284,8 +284,8 @@ func TestCostsOfNoTurnAreOfWhatTheCallerMayRead(t *testing.T) {
 	t.Parallel()
 	e := newJobsEnv(t)
 	withAgents(t, e)
-	writer := saveAgentBody(t, e, `{"name":"Writer","harness":"claude","access":"subscription","mode":"direct"}`)
-	poster := saveAgentBody(t, e, `{"name":"Poster","harness":"claude","access":"subscription","mode":"direct"}`)
+	writer := saveAgentBody(t, e, `{"name":"Writer","harness":"claude","access":"subscription","mode":"direct","box":"none"}`)
+	poster := saveAgentBody(t, e, `{"name":"Poster","harness":"claude","access":"subscription","mode":"direct","box":"none"}`)
 	noPoster := keyWith(t, e, token, "no poster", `"policy":{"forbid":[{"action":"read","on":"Agent::Poster"}]}`)
 	costTurn{"t_a", "s1", "key_me", agentKeyID(t, e, writer), writer}.start(t, e)
 	costTurn{"t_b", "s1", "key_me", agentKeyID(t, e, poster), poster}.start(t, e)
@@ -336,9 +336,9 @@ func TestCostsTotalKnowsASessionThatLostEveryReply(t *testing.T) {
 	wantCosts(t, "every session", costsAs(t, e, noS1.Key, "by=session&from=2026-12-24T00:00:00Z"), "total=?+/0")
 }
 
-// A Copy turn's reach holds for costs as it does for the lists: its own
-// workspace's sessions, and no other's.
-func TestACopyTurnReadsItsOwnCosts(t *testing.T) {
+// A turn in a copy reads the costs its key may, as every read: another session's
+// too, and no other key's by name.
+func TestACopyTurnReadsCostsAsItsKeyMay(t *testing.T) {
 	t.Parallel()
 	e := newJobsEnv(t)
 	withAgents(t, e)
@@ -349,8 +349,8 @@ func TestACopyTurnReadsItsOwnCosts(t *testing.T) {
 	costTurn{turn, mine, "key_x", agentKeyID(t, e, drafter), drafter}.start(t, e).reply(t, e, 0, "m", 1)
 	costTurn{id: "t_other", session: other}.start(t, e).reply(t, e, 0, "m", 50)
 	costTurn{id: "t_none"}.start(t, e).reply(t, e, 0, "m", 50)
-	wantCosts(t, "the turn's", costsAs(t, e, "tok_"+turn, "by=session"), mine+"=1/1 total=1/1")
-	wantCosts(t, "its own key's", costsAs(t, e, "tok_"+turn, "by=acting_key"), agentKeyID(t, e, drafter)+"=1/1 total=1/1")
+	wantCosts(t, "the turn's", costsAs(t, e, "tok_"+turn, "by=session"), "=50/1 "+other+"=50/1 "+mine+"=1/1 total=101/3")
+	wantCosts(t, "its own key's", costsAs(t, e, "tok_"+turn, "by=acting_key"), "=100/2 "+agentKeyID(t, e, drafter)+"=1/1 total=101/3")
 	if l := costsAs(t, e, token, "by=session"); *l.Total.CostUSD != 101 {
 		t.Errorf("the person's total: %s", costLine(l))
 	}

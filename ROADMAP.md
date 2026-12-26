@@ -7,7 +7,7 @@ The basic direction. Not a dated plan. Each issue sits in a milestone, so you ca
 - **Any agent, any model.** Claude Code, Codex, Antigravity and OpenCode, and any model through OpenRouter.
 - **Agents work together.** One agent asks another, from any vendor, to answer, build or check its work.
 - **Each agent has a mode.** Direct works in your folder; Copy works in its own copy, and your code changes only when
-  you Apply; Sandbox is Copy with your permission rules on.
+  you Apply.
 - **Talk to a busy agent.** A message reaches it while it works.
 - **See everything.** Every model call, a live map of who asked whom, and what each agent, key, session and turn cost.
 - **Each agent has its own key,** and you say what each key may do.

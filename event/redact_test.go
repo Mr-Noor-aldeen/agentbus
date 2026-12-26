@@ -15,7 +15,7 @@ import (
 // something ended, in words that can be copied from a vendor's body, a Go
 // error or an agent's stderr.
 var redactedFields = []string{
-	"Error", "ErrorTail", "StopReason", "RecoveredReason",
+	"Error", "ErrorType", "RequestID", "ErrorTail", "StopReason", "RecoveredReason",
 	"Changes.Error", "Applied.Error", "Applied.Conflicts.Why", "Failed.Error", "Removed.Error", "Updated.Error",
 	"Previewed.Conflicts.Why", "ToolsHidden.Why",
 }
@@ -84,7 +84,7 @@ var keptFields = map[string][]string{
 		"Changes.Files.Change", "Applied.Result", "Applied.By.Kind", "PutAway.Kept", "ArchiveWhy", "Removed.Why", "Removed.Kept", "Discarded.By.Kind",
 		"Failed.Action", "Failed.By.Kind", "Updated.Result", "Updated.By.Kind", "Previewed.Files.Change",
 		"Origin.Kind", "Origin.TurnKind", "By.Kind", "Added.From.Kind", "SecretSource",
-		// What an integration's call does: tool:read, tool:send or tool:delete.
+		// What an integration's call does: tool:read, tool:write, tool:send or tool:delete.
 		"IntegrationKind",
 		// The kind of the event a record.left_out stands for: a kind a runner
 		// sends (jobs.RunnerKinds).
@@ -189,7 +189,7 @@ func TestRedactedHidesKeysInEveryReason(t *testing.T) {
 	const key = "sk-ant-api03-FAKEfake0123456789FAKEfake"
 	why := "refused: invalid x-api-key " + key
 	e := Event{
-		Error: why, ErrorTail: why, StopReason: why, RecoveredReason: why,
+		Error: why, ErrorType: why, RequestID: why, ErrorTail: why, StopReason: why, RecoveredReason: why,
 		Changes:     &TurnChanges{Error: why},
 		Applied:     &Applied{Error: why, Conflicts: []RefusedFile{{Path: "a", Why: why}}},
 		Failed:      &Failed{Error: why},

@@ -25,7 +25,7 @@ spec:
   description: Reviews things.
   harness: $inputs.harness
   access: subscription
-  mode: sandbox
+  mode: copy
 `
 
 func refusal(t *testing.T, err error) *Refusal {
@@ -81,14 +81,14 @@ func TestEveryRefusalNamesItsField(t *testing.T) {
 		{"uses shape", swap("spec:", "uses: [start_agent]\nspec:"), "uses[0]"},
 		{"uses names no harness kind", swap("spec:", "uses: [harness/codex]\nspec:"), "uses[0]"},
 		{"no spec", good[:strings.Index(good, "spec:")], "spec"},
-		{"spec field unknown", swap("  mode: sandbox", "  mode: sandbox\n  tools: all"), "spec.tools"},
-		{"spec key_env", swap("  mode: sandbox", "  mode: sandbox\n  key_env: OPENROUTER_API_KEY"), "spec.key_env"},
-		{"spec not a string", swap("  mode: sandbox", "  mode: 3"), "spec.mode"},
+		{"spec field unknown", swap("  mode: copy", "  mode: copy\n  tools: all"), "spec.tools"},
+		{"spec key_env", swap("  mode: copy", "  mode: copy\n  key_env: OPENROUTER_API_KEY"), "spec.key_env"},
+		{"spec not a string", swap("  mode: copy", "  mode: 3"), "spec.mode"},
 		{"spec missing harness", swap("  harness: $inputs.harness\n", ""), "spec.harness"},
 		{"expression in text", swap("description: Reviews things.", "description: Reviews $inputs.harness things."), "spec.description"},
 		{"expression of another kind", swap("harness: $inputs.harness", "harness: ${{ inputs.harness }}"), "spec.harness"},
 		{"expression names no input", swap("harness: $inputs.harness", "harness: $inputs.other"), "spec.harness"},
-		{"agent check: mode", swap("mode: sandbox", "mode: admin"), "spec.mode"},
+		{"agent check: mode", swap("mode: copy", "mode: admin"), "spec.mode"},
 		{"agent check: access", swap("access: subscription", "access: telepathy"), "spec.access"},
 		{"agent check: name", swap("  name: Test one", `  name: "two\nlines"`), "spec.name"},
 		{"agent check: description", swap("description: Reviews things.", "description: "+strings.Repeat("x", 16<<10+1)), "spec.description"},
@@ -129,7 +129,7 @@ func TestOtherKindsRefusedByName(t *testing.T) {
 func TestSecretShapedFieldsRefused(t *testing.T) {
 	for _, c := range []struct{ name, doc, field string }{
 		{"api_key in the header", good + "api_key: x\n", "api_key"},
-		{"token in the spec", strings.Replace(good, "  mode: sandbox", "  mode: sandbox\n  token: abc", 1), "spec.token"},
+		{"token in the spec", strings.Replace(good, "  mode: copy", "  mode: copy\n  token: abc", 1), "spec.token"},
 		{"password as an input", strings.Replace(good, "    harness: {type: string}", "    harness: {type: string}\n    password: {type: string}", 1), "inputs.properties.password"},
 		{"a key as a value", strings.Replace(good, "description: Reviews things.", "description: sk-ant-api03-"+strings.Repeat("a", 90), 1), "spec.description"},
 		{"a key in a comment", "# sk-ant-api03-" + strings.Repeat("a", 90) + "\n" + good, ""},
@@ -197,11 +197,11 @@ func TestLoadFixtureRegistry(t *testing.T) {
 	for _, p := range s.List("") {
 		names = append(names, p.Package+":"+p.Source)
 	}
-	if got := strings.Join(names, " "); got != "test_lead:builtin test_plain:builtin github:builtin "+
+	if got := strings.Join(names, " "); got != "test_lead:builtin test_plain:builtin browseros:builtin github:builtin "+
 		"builder:framework organiser:framework poster:framework read_only:framework" {
 		t.Fatalf("loaded %s", got)
 	}
-	if len(s.List(KindProgram)) != 0 || len(s.List(KindAgent)) != 2 || len(s.List(KindIntegration)) != 1 || len(s.List(KindPolicy)) != len(Presets()) {
+	if len(s.List(KindProgram)) != 0 || len(s.List(KindAgent)) != 2 || len(s.List(KindIntegration)) != 2 || len(s.List(KindPolicy)) != len(Presets()) {
 		t.Fatal("by kind")
 	}
 	p, ok := s.Get(KindAgent, "test_lead")
@@ -354,10 +354,10 @@ func TestIntegrationPackage(t *testing.T) {
 	}
 	// git is the git form, which names no branch: what a push may do is
 	// GitHub's to say. The package has no http form.
-	if rec.Name != "github" || rec.Secret != "integration/github" || rec.From.Package != "github" || rec.From.Version != 9 ||
+	if rec.Name != "github" || rec.Secret != "integration/github" || rec.From.Package != "github" || rec.From.Version != 10 ||
 		rec.MCP.Endpoint != "https://api.githubcopilot.com/mcp/" || rec.MCP.Repository != "{owner}/{repo}" || rec.HTTP != nil ||
 		rec.Git == nil || rec.Git.Endpoint != "https://github.com" || rec.Git.User != "x-access-token" ||
-		kinds["create_pull_request"] != "tool:send" || kinds["get_job_logs"] != "tool:read" || kinds["update_pull_request"] != "" ||
+		kinds["create_pull_request"] != "tool:write" || kinds["get_job_logs"] != "tool:read" || kinds["update_pull_request"] != "" ||
 		kinds["merge_pull_request"] != "" || kinds["push_files"] != "" || kinds["create_branch"] != "" {
 		t.Fatalf("made %+v %+v %+v", rec, rec.MCP, rec.Git)
 	}
@@ -390,6 +390,36 @@ func TestIntegrationPackage(t *testing.T) {
 		}
 		if r := refusal(t, err); r.Field != c.field {
 			t.Errorf("%s: field %q (%v), want %q", c.name, r.Field, r, c.field)
+		}
+	}
+}
+
+// The browser's package offers nothing that reaches the saved passwords or cards
+// or the machine's files, and labels all that can act as the person send.
+func TestTheBrowserPackage(t *testing.T) {
+	s, err := Load(os.DirFS("testdata/registry"), SourceBuiltin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, ok := s.Integration("browseros")
+	if !ok || !rec.Local() || rec.Secret != "" {
+		t.Fatalf("%+v %v", rec, ok)
+	}
+	if p, _ := s.Get(KindIntegration, "browseros"); p.Needs != nil {
+		t.Errorf("it needs %+v, which no runner can report yet", p.Needs)
+	}
+	kinds := map[string]string{}
+	for _, tool := range rec.MCP.Tools {
+		kinds[tool.Name] = tool.Kind
+	}
+	for _, n := range []string{"credentials", "payment_cards", "run", "upload", "save_skill"} {
+		if kinds[n] != "" {
+			t.Errorf("%s is offered", n)
+		}
+	}
+	for _, n := range []string{"tabs", "navigate", "act", "download", "evaluate_in_page"} {
+		if kinds[n] != "tool:send" {
+			t.Errorf("%s is %s", n, kinds[n])
 		}
 	}
 }

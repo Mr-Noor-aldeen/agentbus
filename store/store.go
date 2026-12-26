@@ -790,33 +790,6 @@ func (s *Store) After(after int64, f Filter, limit int) ([]Record, error) {
 	return recs, err
 }
 
-// ApprovalEvents returns every approval.requested and approval.decided event in
-// the store, oldest first, decoded. Control derives the pending approvals from
-// them (a requested with no decided for the same approval id), from whichever
-// runner's gateway refused the command. Approvals are low-volume, like
-// plan.usage, so a scan by kind is enough.
-func (s *Store) ApprovalEvents() ([]event.Event, error) {
-	rows, err := s.r.Query(`SELECT data FROM events WHERE kind IN (?, ?) ORDER BY seq`,
-		string(event.ApprovalRequested), string(event.ApprovalDecided))
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []event.Event
-	for rows.Next() {
-		var data []byte
-		if err := rows.Scan(&data); err != nil {
-			return nil, err
-		}
-		var e event.Event
-		if err := json.Unmarshal(data, &e); err != nil {
-			return nil, err
-		}
-		out = append(out, e)
-	}
-	return out, rows.Err()
-}
-
 // Page returns events with seq greater than after, oldest first: at most
 // limit of them, and no more event JSON than maxBytes unless the first event
 // alone is larger. more says whether further events match, so the next page
@@ -1105,8 +1078,6 @@ func (s *Store) Made(session string) (bool, error) {
 // SessionHarness returns the harness of the session's own agent
 // (session.agent), such as claude, or shell for a command session: the
 // session row's agent (ownHarness). It is "" for a session with no agent.
-// Control shows it as the agent that asked for an approval, in place of the
-// shell tool the command came from.
 func (s *Store) SessionHarness(session string) (string, error) {
 	var id, h string
 	err := s.r.QueryRow(`SELECT COALESCE(json_extract(data, '$.agent_id'), ''), COALESCE(json_extract(data, '$.agent'), '')
@@ -1275,6 +1246,29 @@ func (s *Store) OpenHoldsOfTurn(turn string) ([]OpenHold, error) {
 		}
 		h.Hold = hold.String
 		out = append(out, h)
+	}
+	return out, rows.Err()
+}
+
+// OpenTurns lists the turns of session's holds opened and not closed, one for
+// each hold: "" for a run.started that named no turn.
+func (s *Store) OpenTurns(session string) ([]string, error) {
+	rows, err := s.r.Query(`SELECT MAX(turn) FROM events
+		WHERE session = ? AND kind IN ('run.started', 'run.ended')
+		GROUP BY json_extract(data, '$.hold')
+		HAVING SUM(kind = 'run.started') > 0 AND SUM(kind = 'run.ended') = 0
+		ORDER BY MIN(seq)`, session)
+	if err != nil {
+		return nil, fmt.Errorf("store: read holds: %w", err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var turn sql.NullString
+		if err := rows.Scan(&turn); err != nil {
+			return nil, fmt.Errorf("store: read holds: %w", err)
+		}
+		out = append(out, turn.String)
 	}
 	return out, rows.Err()
 }
